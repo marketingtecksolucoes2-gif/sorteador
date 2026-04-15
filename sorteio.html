@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Sorteio Pro - Show Time</title>
+    <style>
+        :root { --primary: #3b82f6; --bg-img: none; }
+        
+       body {
+			margin: 0; padding: 0;
+			background-color: #020617; /* Cor de fundo caso a imagem falhe */
+			background-image: var(--bg-img);
+			background-size: cover;
+			background-position: center;
+			background-repeat: no-repeat; /* Adicione isso para evitar repetição */
+			background-attachment: fixed; /* Mantém o fundo fixo e elegante */
+			color: white;
+			font-family: 'Arial Black', sans-serif;
+			height: 100vh;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			overflow: hidden;
+			text-align: center;
+		}
+
+        /* Overlay */
+        .overlay { 
+            position: absolute; top:0; left:0; width: 100%; height:100%; 
+            background: rgba(0,0,0,0.6); z-index: 1; transition: background 0.5s;
+        }
+
+        /* Efeito de Flash */
+        #flash {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; z-index: 100; pointer-events: none;
+        }
+
+		.content { 
+			position: relative; 
+			z-index: 10; 
+			width: 90%; 
+			margin-top: 50px; /* Cria espaço para o logo que agora está no topo */
+		}
+
+		  #logo { 
+			position: relative; /* Garante que ele fique acima dos outros elementos */
+			z-index: 1000; /* Define a prioridade visual máxima */
+			max-width: 300px;
+			max-height: 180px;
+			margin-bottom: 20px; /* Cria o espaço necessário para a frase "O GANHADOR É:" */
+			display: none; /* Mantém o padrão inicial */
+			filter: drop-shadow(0 0 15px rgba(0,0,0,0.8));
+			text-align: center; /* Garante centralização interna do elemento */
+			margin-left: auto; /* Centralização horizontal externa */
+			margin-right: auto;
+		}
+
+        #display-text { font-size: 2.5rem; text-transform: uppercase; letter-spacing: 5px; margin-bottom: 10px; opacity: 0.9; }
+        
+        #counter { 
+            font-size: 20rem; font-weight: 900; color: var(--primary); 
+            text-shadow: 0 0 70px var(--primary);
+        }
+
+        /* Roleta */
+        .slot-machine {
+            font-size: 6rem; height: 160px; overflow: hidden;
+            border-top: 6px solid var(--primary); border-bottom: 6px solid var(--primary);
+            display: none; margin: 20px 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+        }
+        #rolling-name { line-height: 160px; }
+
+        /* VENCEDOR COM EFEITOS */
+        #winner {
+            font-size: 10rem;
+            color: #ff9100;
+            display: none;
+            text-shadow: 0 0 30px #ff9100, 0 0 60px #ffba5f;
+            animation: winnerReveal 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275), winnerPulse 2s infinite 0.8s;
+        }
+
+        @keyframes winnerReveal {
+            0% { transform: scale(0); rotate: -20deg; }
+            80% { transform: scale(1.2); rotate: 5deg; }
+            100% { transform: scale(1); rotate: 0deg; }
+        }
+
+        @keyframes winnerPulse {
+            0% { text-shadow: 0 0 30px #ff9100; transform: scale(1); }
+            50% { text-shadow: 0 0 80px #ff9100, 0 0 120px #ffba5f; transform: scale(1.05); }
+            100% { text-shadow: 0 0 30px #ff9100; transform: scale(1); }
+        }
+
+        /* Animação de tremor na tela */
+        .shake { animation: shakeScreen 0.5s; }
+        @keyframes shakeScreen {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-10px, -10px); }
+            20%, 40%, 60%, 80% { transform: translate(10px, 10px); }
+        }
+
+        /* Canvas de Confetes */
+        #confetti-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 50;
+        }
+
+        .fs-btn {
+            position: fixed; top: 15px; right: 15px; z-index: 1000;
+            background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px 15px; cursor: pointer; border-radius: 8px;
+        }
+		
+		/* Estilo do Botão no Topo (ao lado da Tela Cheia) */
+			#btn-reset {
+				display: none; /* Mantém escondido até o sorteio acabar */
+				position: fixed;
+				top: 15px;
+				right: 155px; /* Posição à esquerda do botão Tela Cheia */
+				z-index: 1000;
+				
+				/* Mesma estética do botão fs-btn */
+				background: rgba(34, 197, 94, 0.2); /* Fundo verde transparente */
+				color: #22c55e; /* Texto verde */
+				border: 1px solid rgba(34, 197, 94, 0.4);
+				
+				padding: 8px 15px;
+				cursor: pointer;
+				border-radius: 8px;
+				font-family: Arial, sans-serif; /* Fonte menor e mais simples */
+				font-size: 14px;
+				font-weight: bold;
+				text-transform: uppercase;
+				transition: background 0.2s, transform 0.1s;
+			}
+
+			#btn-reset:hover {
+				background: rgba(34, 197, 94, 0.4);
+				transform: translateY(-1px);
+			}
+
+			#btn-reset:active {
+				transform: translateY(1px);
+			}
+			
+			/* Estilo do Relatório de Ganhadores */
+				#relatorio-vencedores {
+					position: fixed;
+					bottom: 20px;
+					left: 20px;
+					width: 250px;
+					max-height: 200px;
+					background: rgba(15, 23, 42, 0.8);
+					backdrop-filter: blur(10px);
+					border: 1px solid rgba(255, 255, 255, 0.1);
+					border-radius: 12px;
+					padding: 15px;
+					text-align: left;
+					font-family: sans-serif;
+					font-size: 0.85rem;
+					z-index: 1000;
+					overflow-y: auto;
+				}
+
+				#relatorio-vencedores h4 {
+					margin: 0 0 10px 0;
+					color: var(--primary);
+					text-transform: uppercase;
+					font-size: 0.7rem;
+					letter-spacing: 1px;
+					border-bottom: 1px solid rgba(255,255,255,0.1);
+					padding-bottom: 5px;
+				}
+
+				.log-item {
+					margin-bottom: 5px;
+					color: #cbd5e1;
+					display: flex;
+					justify-content: space-between;
+				}
+
+				.log-index { color: var(--primary); font-weight: bold; margin-right: 8px; }
+}
+    </style>
+</head>
+<body>
+    <div id="flash"></div>
+    <canvas id="confetti-canvas"></canvas>
+    <button class="fs-btn" onclick="toggleFS()">TELA CHEIA (F)</button>
+    <div class="overlay" id="overlay"></div>
+
+    <div class="content" id="main-content">
+        <img id="logo" src="" alt="Logo">
+        <div id="setup-msg" style="font-size: 2rem; opacity: 0.5;">PRONTO PARA O SORTEIO</div>
+
+        <div id="draw-area" style="display: none;">
+            <div id="display-text" id="status-title">Aguarde...</div>
+            <div id="counter">10</div>
+            
+            <div class="slot-machine" id="slot">
+                <div id="rolling-name">---</div>
+            </div>
+
+            <div id="winner"></div>
+        </div>
+    </div>
+		<div id="winner"></div>
+		<button id="btn-reset" onclick="reiniciarSorteio()">🔄 SORTEAR NOVAMENTE</button>
+		
+		<div id="relatorio-vencedores">
+    <h4>🏆 Histórico de Ganhadores</h4>
+    <div id="log-lista"></div>
+    <div id="log-stats" style="margin-top: 10px; font-size: 0.7rem; opacity: 0.6;">
+        Sorteios realizados: <span id="total-sorteios">0</span>
+    </div>
+</div>
+
+    <script>
+			const canal = new BroadcastChannel('sorteio_channel');
+			const winnerEl = document.getElementById('winner');
+			const counterEl = document.getElementById('counter');
+			const slotEl = document.getElementById('slot');
+			const rollingName = document.getElementById('rolling-name');
+			const flash = document.getElementById('flash');
+			const mainContent = document.getElementById('main-content');
+			const btnReset = document.getElementById('btn-reset');
+
+			let dadosGlobais = null; // Armazena os dados para o "Sortear Novamente"
+
+			function toggleFS() {
+				if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+				else document.exitFullscreen();
+			}
+
+			// Recebe os dados do painel.html
+			canal.onmessage = (event) => {
+				dadosGlobais = event.data;
+				iniciarSorteio();
+			};
+
+			function iniciarSorteio() {
+				if(!dadosGlobais) return;
+				const { nomes, logo, bg, cor } = dadosGlobais;
+
+				// Reset de estados e efeitos
+				winnerEl.style.display = "none";
+				btnReset.style.display = "none";
+				mainContent.classList.remove('shake');
+				stopConfetti();
+document.documentElement.style.setProperty('--primary', cor);
+
+				// Verificação e aplicação da imagem de fundo
+					if (bg && bg.trim() !== "") {
+						// Forçamos a aplicação direta no estilo do corpo para evitar conflitos de variáveis
+						document.body.style.backgroundImage = `url('${bg}')`;
+					} else {
+						document.body.style.backgroundImage = "none";
+					}
+					
+				// Aplica configurações visuais
+				document.documentElement.style.setProperty('--primary', cor);
+				if(bg) document.documentElement.style.setProperty('--bg-img', `url('${bg}')`);
+				if(logo) {
+					const img = document.getElementById('logo');
+					img.src = logo;
+					// Altere "inline-block" para "block"
+					img.style.display = "block"; 
+				}
+
+				document.getElementById('setup-msg').style.display = "none";
+				document.getElementById('draw-area').style.display = "block";
+				document.getElementById('display-text').innerText = "Prepare-se...";
+				counterEl.style.display = "block";
+				slotEl.style.display = "none";
+
+				let count = 5; // Reduzi para 5s para ser mais dinâmico no "repetir"
+				counterEl.innerText = count;
+				const timer = setInterval(() => {
+					count--;
+					counterEl.innerText = count;
+					if(count <= 0) {
+						clearInterval(timer);
+						rodarRoleta(nomes);
+					}
+				}, 1000);
+			}
+
+			function rodarRoleta(nomes) {
+				counterEl.style.display = "none";
+				document.getElementById('display-text').innerText = "SORTEANDO...";
+				slotEl.style.display = "block";
+
+				let giros = 0;
+				const intervalo = setInterval(() => {
+					rollingName.innerText = nomes[Math.floor(Math.random() * nomes.length)];
+					giros++;
+					if(giros >= 50) {
+						clearInterval(intervalo);
+						exibirVencedor(nomes);
+					}
+				}, 70);
+			}
+
+			function exibirVencedor(nomes) {
+				// Escolhe um índice aleatório
+				ultimoVencedorIndex = Math.floor(Math.random() * nomes.length);
+				const final = nomes[ultimoVencedorIndex];
+				
+				slotEl.style.display = "none";
+				document.getElementById('display-text').innerText = "O GANHADOR É:";
+				
+				flash.style.opacity = "1";
+				setTimeout(() => flash.style.opacity = "0", 150);
+				
+				mainContent.classList.add('shake');
+				winnerEl.innerText = final;
+				winnerEl.style.display = "block";
+				
+				setTimeout(() => {
+					btnReset.style.display = "block";
+				}, 1000);
+
+				startConfetti();
+			}
+
+			function reiniciarSorteio() {
+				if (dadosGlobais && dadosGlobais.nomes.length > 1) {
+					// Remove o último vencedor da lista original antes de reiniciar
+					if (ultimoVencedorIndex !== null) {
+						dadosGlobais.nomes.splice(ultimoVencedorIndex, 1);
+						ultimoVencedorIndex = null; // Reseta o índice para o próximo sorteio
+					}
+					
+					iniciarSorteio();
+				} else {
+					alert("Não há nomes suficientes para um novo sorteio!");
+					btnReset.style.display = "none";
+				}
+			}
+
+// --- Mantenha suas funções de confete (startConfetti, stopConfetti, animateConfetti) aqui abaixo ---
+		
+
+        // --- SISTEMA DE CONFETES (CANVAS) ---
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let pieces = [];
+        let animationFrame;
+
+        function startConfetti() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            pieces = [];
+            for (let i = 0; i < 150; i++) {
+                pieces.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    size: Math.random() * 10 + 5,
+                    color: `hsl(${Math.random() * 360}, 80%, 60%)`,
+                    speed: Math.random() * 5 + 2,
+                    rotation: Math.random() * 360
+                });
+            }
+            animateConfetti();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(animationFrame);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+                p.y += p.speed;
+                p.rotation += p.speed;
+                if (p.y > canvas.height) p.y = -20;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation * Math.PI / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+                ctx.restore();
+            });
+            animationFrame = requestAnimationFrame(animateConfetti);
+        }
+		
+		let ultimoVencedorIndex = null;
+		let totalSorteiosRealizados = 0;
+		let historicoGanhadores = [];
+
+		function exibirVencedor(nomes) {
+			ultimoVencedorIndex = Math.floor(Math.random() * nomes.length);
+			const final = nomes[ultimoVencedorIndex];
+			
+			// Atualiza estatísticas e histórico
+			totalSorteiosRealizados++;
+			historicoGanhadores.push(final);
+			atualizarRelatorio();
+
+			// Efeitos visuais existentes...
+			slotEl.style.display = "none";
+			document.getElementById('display-text').innerText = "O GANHADOR É:";
+			flash.style.opacity = "1";
+			setTimeout(() => flash.style.opacity = "0", 150);
+			mainContent.classList.add('shake');
+			winnerEl.innerText = final;
+			winnerEl.style.display = "block";
+			
+			setTimeout(() => { btnReset.style.display = "block"; }, 1000);
+			startConfetti();
+		}
+
+		function atualizarRelatorio() {
+			const lista = document.getElementById('log-lista');
+			const totalEl = document.getElementById('total-sorteios');
+			
+			// Limpa e reconstrói a lista
+			lista.innerHTML = "";
+			historicoGanhadores.forEach((nome, index) => {
+				const item = document.createElement('div');
+				item.className = 'log-item';
+				item.innerHTML = `<span class="log-index">${index + 1}º</span> <span>${nome}</span>`;
+				lista.appendChild(item);
+			});
+
+			totalEl.innerText = totalSorteiosRealizados;
+			// Auto-scroll para o último sorteado
+			document.getElementById('relatorio-vencedores').scrollTop = document.getElementById('relatorio-vencedores').scrollHeight;
+}
+    </script>
+</body>
+</html>

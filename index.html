@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel de Controle - Sorteio</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: white; display: flex; justify-content: center; padding: 20px; }
+        .card { background: #1e293b; padding: 25px; border-radius: 15px; width: 450px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { color: #3b82f6; text-align: center; margin-top: 0; }
+        
+        label { display: block; margin: 15px 0 5px; font-weight: bold; color: #94a3b8; font-size: 14px; }
+        textarea, input[type="file"] { 
+            width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; 
+            background: #0f172a; color: white; box-sizing: border-box; 
+        }
+        
+        .preview-container { display: flex; gap: 10px; margin-top: 5px; }
+        .img-preview { width: 80px; height: 50px; object-fit: cover; border: 1px solid #475569; border-radius: 4px; display: none; }
+
+        .btn-open { background: #6366f1; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; margin-bottom: 20px; }
+        .btn-start { background: #22c55e; color: white; border: none; padding: 18px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1.1rem; margin-top: 20px; }
+        button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        hr { border: 0; border-top: 1px solid #334155; margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>⚙️ Configuração</h2>
+        
+        <button class="btn-open" onclick="window.open('sorteio.html', '_blank')">1. ABRIR TELA DO PÚBLICO</button>
+        <hr>
+
+        <label>Participantes (um por linha):</label>
+        <textarea id="names" rows="5" placeholder="Nome 1&#10;Nome 2..."></textarea>
+
+        <label>Arquivo do Logo (PNG Transparente):</label>
+        <input type="file" id="logoFile" accept="image/*" onchange="readImage(this, 'logo')">
+        <div class="preview-container"><img id="pre-logo" class="img-preview"></div>
+
+        <label>Imagem de Fundo (Wallpaper):</label>
+        <input type="file" id="bgFile" accept="image/*" onchange="readImage(this, 'bg')">
+        <div class="preview-container"><img id="pre-bg" class="img-preview"></div>
+
+        <label>Cor do Contador e Detalhes:</label>
+        <input type="color" id="primaryColor" value="#3b82f6" style="width: 100%; height: 40px; border: none; border-radius: 8px; cursor: pointer;">
+		
+		<button class="btn-start" onclick="enviarSorteio()"; window.open('sorteio.html', '_blank')">🚀 INICIAR SORTEIO NA OUTRA ABA</button>
+        
+    </div>
+
+    <script>
+        const canal = new BroadcastChannel('sorteio_channel');
+        let images = { logo: "", bg: "" };
+
+        // Função genérica para ler arquivos e converter para Base64
+        function readImage(input, type) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    images[type] = e.target.result;
+                    const pre = document.getElementById('pre-' + type);
+                    pre.src = e.target.result;
+                    pre.style.display = "block";
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function enviarSorteio() {
+            const nomes = document.getElementById('names').value.split('\n').filter(n => n.trim() !== "");
+            
+            if (nomes.length < 2) {
+                alert("Adicione pelo menos 2 nomes para sortear!");
+                return;
+            }
+
+            const dados = {
+                nomes: nomes,
+                logo: images.logo,
+                bg: images.bg,
+                cor: document.getElementById('primaryColor').value
+            };
+			
+			// Primeiro abrimos a aba
+			window.open('sorteio.html', '_blank');
+
+			// Enviamos os dados via BroadcastChannel
+			// Dica: Adicionamos um pequeno delay para garantir que a outra aba carregou o listener
+			setTimeout(() => {
+			canal.postMessage(dados);
+			}, 500);
+	
+
+            canal.postMessage(dados);
+        }
+    </script>
+</body>
+</html>
